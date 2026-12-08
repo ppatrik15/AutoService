@@ -12,8 +12,8 @@ public class UpdateWorkRequest : IValidatableObject
     [RegularExpression(@"^[A-Z]{3}-\d{3}$", ErrorMessage = "Invalid format")]
     public string LicensePlate { get; set; }
     
-    [Range(1900, 2100, ErrorMessage = "The manifacture year must be between 1900 and 20100")]
-    public int ManifactureYear { get; set; }
+    [Range(1900, 2100, ErrorMessage = "The manufacture year must be between 1900 and 20100")]
+    public int ManufactureYear { get; set; }
     
     [EnumDataType(typeof(WorkCategory))]
     public WorkCategory Category { get; set; }
@@ -22,7 +22,7 @@ public class UpdateWorkRequest : IValidatableObject
     public string Description { get; set; } = string.Empty;
     
     [Range(1,10, ErrorMessage = "The severity must be between 1 and 10")]
-    public int severity { get; set; }
+    public int Severity { get; set; }
     
     public string? RepairLog { get; set; }
     
