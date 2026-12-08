@@ -1,6 +1,6 @@
 namespace AutoService.Contracts.Works;
 
-public class GetWorkResponses
+public class GetWorksResponse
 {
     public List<WorkDto> Works { get; set; }
 }

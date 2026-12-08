@@ -35,7 +35,6 @@ public class AppDbContext:DbContext
             entity.Property(w => w.Description).IsRequired().HasMaxLength(1000);
             entity.Property(w => w.RepairLog).IsRequired(false).HasMaxLength(2000);
 
-            // 1:N kapcsolat: egy ügyfélhez több munka tartozhat
             entity.HasOne(w => w.Customer)
                 .WithMany(c => c.Works)
                 .HasForeignKey(w => w.CustomerId)
