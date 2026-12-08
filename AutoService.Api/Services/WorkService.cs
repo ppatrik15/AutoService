@@ -75,13 +75,13 @@ public class WorkService : IWorkService
     public async Task UpdateAsync(Guid id, UpdateWorkRequest request)
     {
         var work = await _workRepository.GetByIdAsync(id)
-            ?? throw new KeyNotFoundException($"A megadott munka nem található (ID: {id}).");
+            ?? throw new KeyNotFoundException($"Work cannot be found (ID: {id}).");
 
         ValidateStatusTransition(work.Status, request.Status);
 
         if (request.Status == WorkStatus.Completed && string.IsNullOrWhiteSpace(request.RepairLog))
         {
-            throw new InvalidOperationException("Befejezett státusz esetén a javítási napló kitöltése kötelező.");
+            throw new InvalidOperationException("When the status is Completed, you must fill out the repair log.");
         }
 
         work.LicensePlate = request.LicensePlate.Trim().ToUpperInvariant();
@@ -98,7 +98,7 @@ public class WorkService : IWorkService
     public async Task DeleteAsync(Guid id)
     {
         var work = await _workRepository.GetByIdAsync(id)
-            ?? throw new KeyNotFoundException($"A megadott munka nem található (ID: {id}).");
+            ?? throw new KeyNotFoundException($"Work cannot be found (ID: {id}).");
 
         await _workRepository.DeleteAsync(work);
     }
@@ -120,7 +120,7 @@ public class WorkService : IWorkService
         if (!isValid)
         {
             throw new InvalidOperationException(
-                $"Érvénytelen státuszváltás: {currentStatus} -> {newStatus}. A munka csak sorrendben léphet előre.");
+                $"Invalid status change: {currentStatus} -> {newStatus}. Work status can only progress sequentially");
         }
     }
 

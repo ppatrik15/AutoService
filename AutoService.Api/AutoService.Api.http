@@ -1,6 +1,103 @@
-@AutoService.Api_HostAddress = http://localhost:5158
+@baseUrl = http://localhost:5158
 
-GET {{AutoService.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### 1. Ügyfél létrehozása (201 Created)
+POST {{baseUrl}}/api/customers
+Content-Type: application/json
+
+{
+  "name": "Kovács János",
+  "address": "4024 Debrecen, Piac utca 1.",
+  "email": "kovacs.janos@example.com"
+}
+
+> {%
+    client.global.set("customerId", response.body.id);
+%}
+
+### 2. Összes ügyfél lekérése (200 OK)
+GET {{baseUrl}}/api/customers
+
+### 3. Munka létrehozása az új ügyfélhez (201 Created)
+# Category: 0=Bodywork, 1=Engine, 2=Suspension, 3=Brakes
+POST {{baseUrl}}/api/works
+Content-Type: application/json
+
+{
+  "customerId": "{{customerId}}",
+  "licensePlate": "ABC-123",
+  "manufactureYear": 2018,
+  "category": 1,
+  "description": "Motor egyenetlenül jár alapjáraton",
+  "severity": 7
+}
+
+> {%
+    client.global.set("workId", response.body.id);
+%}
+
+### 4. Munka lekérése - ellenőrizd az EstimatedHours mezőt és a nagybetűs rendszámot! (200 OK)
+GET {{baseUrl}}/api/works/{{workId}}
+
+### 5. Hibás státuszváltás tesztje: Recorded (0) -> Completed (2) átugrás (400 Bad Request)
+PUT {{baseUrl}}/api/works/{{workId}}
+Content-Type: application/json
+
+{
+  "licensePlate": "ABC-123",
+  "manufactureYear": 2018,
+  "category": 1,
+  "description": "Motor egyenetlenül jár alapjáraton",
+  "severity": 7,
+  "status": 2,
+  "repairLog": "Kész"
+}
+
+### 6. Érvényes státuszváltás: Recorded (0) -> InProgress (1) (204 No Content)
+PUT {{baseUrl}}/api/works/{{workId}}
+Content-Type: application/json
+
+{
+  "licensePlate": "ABC-123",
+  "manufactureYear": 2018,
+  "category": 1,
+  "description": "Motor egyenetlenül jár alapjáraton",
+  "severity": 7,
+  "status": 1,
+  "repairLog": null
+}
+
+### 7. Hibás befejezés tesztje: Completed (2) üres javítási naplóval (400 Bad Request)
+PUT {{baseUrl}}/api/works/{{workId}}
+Content-Type: application/json
+
+{
+  "licensePlate": "ABC-123",
+  "manufactureYear": 2018,
+  "category": 1,
+  "description": "Motor egyenetlenül jár alapjáraton",
+  "severity": 7,
+  "status": 2,
+  "repairLog": ""
+}
+
+### 8. Érvényes befejezés: InProgress (1) -> Completed (2) javítási naplóval (204 No Content)
+PUT {{baseUrl}}/api/works/{{workId}}
+Content-Type: application/json
+
+{
+  "licensePlate": "ABC-123",
+  "manufactureYear": 2018,
+  "category": 1,
+  "description": "Motor egyenetlenül jár alapjáraton",
+  "severity": 7,
+  "status": 2,
+  "repairLog": "Gyújtógyertyák és légtömegmérő cserélve, tesztút rendben."
+}
+
+### 9. Munka törlése (204 No Content)
+DELETE {{baseUrl}}/api/works/{{workId}}
+
+### 10. Ügyfél törlése (204 No Content)
+DELETE {{baseUrl}}/api/customers/{{customerId}}
 
 ###
