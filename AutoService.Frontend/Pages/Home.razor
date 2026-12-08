@@ -1,7 +1,84 @@
 ﻿@page "/"
+@using AutoService.Contracts.Enums
+@using AutoService.Contracts.Works
+@using AutoService.Frontend.Services
+@inject CustomerApiClient CustomerApi
+@inject WorkApiClient WorkApi
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Áttekintés</PageTitle>
 
-<h1>Hello, world!</h1>
+<h3 class="mb-4">Áttekintés</h3>
 
-Welcome to your new app.
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (isLoading)
+{
+    <p>Betöltés...</p>
+}
+else
+{
+    <div class="row mb-4">
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <div class="text-muted small">Összes ügyfél</div>
+                    <div class="fs-2 fw-bold">@customerCount fő</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <div class="text-muted small">Aktív munkák (nem befejezett)</div>
+                    <div class="fs-2 fw-bold text-primary">@activeWorkCount db</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <div class="text-muted small">Összes munka</div>
+                    <div class="fs-2 fw-bold">@totalWorkCount db</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2">
+        <a href="customers" class="btn btn-primary">Ügyfelek kezelése</a>
+        <a href="works" class="btn btn-outline-primary">Munkák kezelése</a>
+    </div>
+}
+
+@code {
+    private int customerCount;
+    private int activeWorkCount;
+    private int totalWorkCount;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var customersResponse = await CustomerApi.GetAllAsync();
+            var worksResponse = await WorkApi.GetAllAsync();
+
+            customerCount = customersResponse.Customers.Count;
+            totalWorkCount = worksResponse.Works.Count;
+            activeWorkCount = worksResponse.Works.Count(w => w.Status != WorkStatus.Completed);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Nem sikerült elérni a szervert: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
