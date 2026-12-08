@@ -1,5 +1,6 @@
 using AutoService.Api.Data;
 using AutoService.Api.Repositories;
+using AutoService.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,9 +15,15 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Repository DI regisztrációk (Scoped: HTTP kérésenként egy példány)
+// Repository DI regisztrációk
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<IWorkRepository, WorkRepository>();
+
+// Service DI regisztrációk
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IWorkHourEstimator, WorkHourEstimator>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IWorkService, WorkService>();
 
 // CORS konfiguráció a Blazor WASM frontendhez
 builder.Services.AddCors(options =>
