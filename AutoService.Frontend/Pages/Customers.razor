@@ -1,0 +1,199 @@
+@page "/customers"
+@using AutoService.Contracts.Customers
+@using AutoService.Frontend.Services
+@inject CustomerApiClient CustomerApi
+
+<PageTitle>Ügyfelek</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Ügyfelek</h3>
+    @if (!showForm)
+    {
+        <button class="btn btn-primary" @onclick="OpenCreateForm">
+            + Új ügyfél felvétele
+        </button>
+    }
+</div>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (showForm)
+{
+    <div class="card mb-4">
+        <div class="card-header">
+            @(editingCustomerId is null ? "Új ügyfél felvétele" : "Ügyfél szerkesztése")
+        </div>
+        <div class="card-body">
+            <EditForm Model="formModel" OnValidSubmit="SaveAsync">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label class="form-label">Név</label>
+                    <InputText class="form-control" @bind-Value="formModel.Name" />
+                    <ValidationMessage For="() => formModel.Name" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Lakcím</label>
+                    <InputText class="form-control" @bind-Value="formModel.Address" />
+                    <ValidationMessage For="() => formModel.Address" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Email cím</label>
+                    <InputText class="form-control" @bind-Value="formModel.Email" />
+                    <ValidationMessage For="() => formModel.Email" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-success me-2">Mentés</button>
+                <button type="button" class="btn btn-secondary" @onclick="CloseForm">Mégse</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Betöltés...</p>
+}
+else if (customers.Count == 0)
+{
+    <p class="text-muted">Még nincs rögzített ügyfél.</p>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Név</th>
+                <th>Lakcím</th>
+                <th>Email</th>
+                <th class="text-end">Műveletek</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var customer in customers)
+            {
+                <tr>
+                    <td>@customer.Name</td>
+                    <td>@customer.Address</td>
+                    <td>@customer.Email</td>
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenEditForm(customer)">
+                            Szerkesztés
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(customer.Id)">
+                            Törlés
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<CustomerDto> customers = new();
+    private CreateCustomerRequest formModel = new();
+    private Guid? editingCustomerId;
+    private bool showForm;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCustomersAsync();
+    }
+
+    private async Task LoadCustomersAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        try
+        {
+            var response = await CustomerApi.GetAllAsync();
+            customers = response.Customers.ToList();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Nem sikerült betölteni az ügyfeleket: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void OpenCreateForm()
+    {
+        editingCustomerId = null;
+        formModel = new CreateCustomerRequest();
+        errorMessage = null;
+        showForm = true;
+    }
+
+    private void OpenEditForm(CustomerDto customer)
+    {
+        editingCustomerId = customer.Id;
+        formModel = new CreateCustomerRequest
+        {
+            Name = customer.Name,
+            Address = customer.Address,
+            Email = customer.Email
+        };
+        errorMessage = null;
+        showForm = true;
+    }
+
+    private void CloseForm()
+    {
+        showForm = false;
+        editingCustomerId = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        errorMessage = null;
+        try
+        {
+            if (editingCustomerId is null)
+            {
+                await CustomerApi.CreateAsync(formModel);
+            }
+            else
+            {
+                var updateRequest = new UpdateCustomerRequest
+                {
+                    Name = formModel.Name,
+                    Address = formModel.Address,
+                    Email = formModel.Email
+                };
+                await CustomerApi.UpdateAsync(editingCustomerId.Value, updateRequest);
+            }
+
+            showForm = false;
+            await LoadCustomersAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Hiba mentés közben: {ex.Message}";
+        }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        errorMessage = null;
+        try
+        {
+            await CustomerApi.DeleteAsync(id);
+            await LoadCustomersAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Hiba törlés közben: {ex.Message}";
+        }
+    }
+}
