@@ -12,7 +12,7 @@ public class CreateWorkRequest
     [RegularExpression(@"^[A-Z]{3}-\d{3}$", ErrorMessage = "Invalid format")]
     public string LicensePlate { get; set; }
     
-    [Range(1900, 2100, ErrorMessage = "The manufacture year must be between 1900 and 20100")]
+    [Range(1900, 2100, ErrorMessage = "The manufacture year must be between 1900 and 2100")]
     public int ManufactureYear { get; set; }
     
     [EnumDataType(typeof(WorkCategory))]
@@ -25,5 +25,4 @@ public class CreateWorkRequest
     public int Severity { get; set; }
     
     public string? RepairLog { get; set; }
-    public WorkStatus Status { get; set; } = WorkStatus.Recorded;
 }

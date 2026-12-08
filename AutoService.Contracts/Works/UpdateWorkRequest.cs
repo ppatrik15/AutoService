@@ -5,14 +5,11 @@ namespace AutoService.Contracts.Works;
 
 public class UpdateWorkRequest : IValidatableObject
 {
-    [Required]
-    public Guid CustomerId { get; set; }
-    
     [Required(ErrorMessage = "License plate number is required")]
     [RegularExpression(@"^[A-Z]{3}-\d{3}$", ErrorMessage = "Invalid format")]
     public string LicensePlate { get; set; }
     
-    [Range(1900, 2100, ErrorMessage = "The manufacture year must be between 1900 and 20100")]
+    [Range(1900, 2100, ErrorMessage = "The manufacture year must be between 1900 and 2100")]
     public int ManufactureYear { get; set; }
     
     [EnumDataType(typeof(WorkCategory))]

@@ -2,5 +2,5 @@ namespace AutoService.Contracts.Works;
 
 public class GetWorksResponse
 {
-    public List<WorkDto> Works { get; set; }
+    public List<WorkDto> Works { get; set; } = [];
 }
