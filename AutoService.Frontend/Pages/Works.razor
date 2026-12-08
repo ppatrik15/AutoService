@@ -1,0 +1,379 @@
+@page "/works"
+@using AutoService.Contracts.Customers
+@using AutoService.Contracts.Enums
+@using AutoService.Contracts.Works
+@using AutoService.Frontend.Services
+@inject WorkApiClient WorkApi
+@inject CustomerApiClient CustomerApi
+
+<PageTitle>Munkák</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Munkák</h3>
+    @if (!showCreateForm && editingWorkId is null)
+    {
+        <button class="btn btn-primary" @onclick="OpenCreateForm" disabled="@(customers.Count == 0)">
+            + Új munka felvétele
+        </button>
+    }
+</div>
+
+@if (customers.Count == 0 && !isLoading)
+{
+    <div class="alert alert-info">
+        Munka felvételéhez először rögzíts legalább egy ügyfelet az <strong>Ügyfelek</strong> menüpontban.
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@* Új munka felvétele űrlap *@
+@if (showCreateForm)
+{
+    <div class="card mb-4">
+        <div class="card-header">Új munka felvétele</div>
+        <div class="card-body">
+            <EditForm Model="createModel" OnValidSubmit="CreateAsync">
+                <DataAnnotationsValidator />
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Ügyfél</label>
+                        <InputSelect class="form-select" @bind-Value="createModel.CustomerId">
+                            <option value="@Guid.Empty">-- Válassz ügyfelet --</option>
+                            @foreach (var c in customers)
+                            {
+                                <option value="@c.Id">@c.Name (@c.Email)</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => createModel.CustomerId" class="text-danger" />
+                    </div>
+
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Rendszám (pl. ABC-123)</label>
+                        <InputText class="form-control" @bind-Value="createModel.LicensePlate" />
+                        <ValidationMessage For="() => createModel.LicensePlate" class="text-danger" />
+                    </div>
+
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Gyártási év</label>
+                        <InputNumber class="form-control" @bind-Value="createModel.ManufactureYear" />
+                        <ValidationMessage For="() => createModel.ManufactureYear" class="text-danger" />
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Kategória</label>
+                        <InputSelect class="form-select" @bind-Value="createModel.Category">
+                            @foreach (var cat in Enum.GetValues<WorkCategory>())
+                            {
+                                <option value="@cat">@GetCategoryLabel(cat)</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Hiba súlyossága (1–10)</label>
+                        <InputNumber class="form-control" @bind-Value="createModel.Severity" />
+                        <ValidationMessage For="() => createModel.Severity" class="text-danger" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Hiba rövid leírása</label>
+                    <InputTextArea class="form-control" rows="2" @bind-Value="createModel.Description" />
+                    <ValidationMessage For="() => createModel.Description" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-success me-2">Mentés</button>
+                <button type="button" class="btn btn-secondary" @onclick="CloseForms">Mégse</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@* Meglévő munka szerkesztése és státuszváltás *@
+@if (editingWorkId is not null)
+{
+    <div class="card mb-4">
+        <div class="card-header">Munka szerkesztése</div>
+        <div class="card-body">
+            <EditForm Model="editModel" OnValidSubmit="UpdateAsync">
+                <DataAnnotationsValidator />
+
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Rendszám (pl. ABC-123)</label>
+                        <InputText class="form-control" @bind-Value="editModel.LicensePlate" />
+                        <ValidationMessage For="() => editModel.LicensePlate" class="text-danger" />
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Gyártási év</label>
+                        <InputNumber class="form-control" @bind-Value="editModel.ManufactureYear" />
+                        <ValidationMessage For="() => editModel.ManufactureYear" class="text-danger" />
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Hiba súlyossága (1–10)</label>
+                        <InputNumber class="form-control" @bind-Value="editModel.Severity" />
+                        <ValidationMessage For="() => editModel.Severity" class="text-danger" />
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Kategória</label>
+                        <InputSelect class="form-select" @bind-Value="editModel.Category">
+                            @foreach (var cat in Enum.GetValues<WorkCategory>())
+                            {
+                                <option value="@cat">@GetCategoryLabel(cat)</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Állapot</label>
+                        <InputSelect class="form-select" @bind-Value="editModel.Status">
+                            @foreach (var status in GetAllowedStatuses(originalStatus))
+                            {
+                                <option value="@status">@GetStatusLabel(status)</option>
+                            }
+                        </InputSelect>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Hiba rövid leírása</label>
+                    <InputTextArea class="form-control" rows="2" @bind-Value="editModel.Description" />
+                    <ValidationMessage For="() => editModel.Description" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Javítási napló (Befejezett állapothoz kötelező)</label>
+                    <InputTextArea class="form-control" rows="3" @bind-Value="editModel.RepairLog" />
+                    <ValidationMessage For="() => editModel.RepairLog" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-success me-2">Mentés</button>
+                <button type="button" class="btn btn-secondary" @onclick="CloseForms">Mégse</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Betöltés...</p>
+}
+else if (works.Count == 0)
+{
+    <p class="text-muted">Még nincs rögzített munka.</p>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Ügyfél</th>
+                <th>Rendszám</th>
+                <th>Kategória</th>
+                <th>Súlyosság</th>
+                <th>Becsült óra</th>
+                <th>Állapot</th>
+                <th class="text-end">Műveletek</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var work in works)
+            {
+                <tr>
+                    <td>@GetCustomerName(work.CustomerId)</td>
+                    <td>
+                        <strong>@work.LicensePlate</strong>
+                        <div class="small text-muted">@work.ManufactureYear</div>
+                    </td>
+                    <td>@GetCategoryLabel(work.Category)</td>
+                    <td>@work.Severity / 10</td>
+                    <td><strong>@work.EstimatedHours.ToString("0.0") óra</strong></td>
+                    <td>
+                        <span class="badge @GetStatusBadgeClass(work.Status)">
+                            @GetStatusLabel(work.Status)
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenEditForm(work)">
+                            Szerkesztés
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(work.Id)">
+                            Törlés
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<WorkDto> works = new();
+    private List<CustomerDto> customers = new();
+
+    private CreateWorkRequest createModel = new();
+    private UpdateWorkRequest editModel = new();
+    private Guid? editingWorkId;
+    private WorkStatus originalStatus;
+    private bool showCreateForm;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        try
+        {
+            var customersResponse = await CustomerApi.GetAllAsync();
+            customers = customersResponse.Customers.ToList();
+
+            var worksResponse = await WorkApi.GetAllAsync();
+            works = worksResponse.Works.ToList();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Nem sikerült betölteni az adatokat: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void OpenCreateForm()
+    {
+        editingWorkId = null;
+        createModel = new CreateWorkRequest
+        {
+            CustomerId = customers.FirstOrDefault()?.Id ?? Guid.Empty,
+            ManufactureYear = DateTime.Now.Year,
+            Severity = 5
+        };
+        errorMessage = null;
+        showCreateForm = true;
+    }
+
+    private void OpenEditForm(WorkDto work)
+    {
+        showCreateForm = false;
+        editingWorkId = work.Id;
+        originalStatus = work.Status;
+        editModel = new UpdateWorkRequest
+        {
+            LicensePlate = work.LicensePlate,
+            ManufactureYear = work.ManufactureYear,
+            Category = work.Category,
+            Description = work.Description,
+            Severity = work.Severity,
+            Status = work.Status,
+            RepairLog = work.RepairLog
+        };
+        errorMessage = null;
+    }
+
+    private void CloseForms()
+    {
+        showCreateForm = false;
+        editingWorkId = null;
+        errorMessage = null;
+    }
+
+    private async Task CreateAsync()
+    {
+        errorMessage = null;
+        try
+        {
+            await WorkApi.CreateAsync(createModel);
+            showCreateForm = false;
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private async Task UpdateAsync()
+    {
+        if (editingWorkId is null) return;
+
+        errorMessage = null;
+        try
+        {
+            await WorkApi.UpdateAsync(editingWorkId.Value, editModel);
+            editingWorkId = null;
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        errorMessage = null;
+        try
+        {
+            await WorkApi.DeleteAsync(id);
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private string GetCustomerName(Guid customerId) =>
+        customers.FirstOrDefault(c => c.Id == customerId)?.Name ?? "Ismeretlen ügyfél";
+
+    private static IEnumerable<WorkStatus> GetAllowedStatuses(WorkStatus current) => current switch
+    {
+        WorkStatus.Recorded => new[] { WorkStatus.Recorded, WorkStatus.InProgress },
+        WorkStatus.InProgress => new[] { WorkStatus.InProgress, WorkStatus.Completed },
+        _ => new[] { WorkStatus.Completed }
+    };
+
+    private static string GetCategoryLabel(WorkCategory category) => category switch
+    {
+        WorkCategory.Bodywork => "Karosszéria",
+        WorkCategory.Engine => "Motor",
+        WorkCategory.Suspension => "Futómű",
+        WorkCategory.Brakes => "Fékberendezés",
+        _ => category.ToString()
+    };
+
+    private static string GetStatusLabel(WorkStatus status) => status switch
+    {
+        WorkStatus.Recorded => "Felvett munka",
+        WorkStatus.InProgress => "Elvégzés alatt",
+        WorkStatus.Completed => "Befejezett",
+        _ => status.ToString()
+    };
+
+    private static string GetStatusBadgeClass(WorkStatus status) => status switch
+    {
+        WorkStatus.Recorded => "bg-secondary",
+        WorkStatus.InProgress => "bg-warning text-dark",
+        WorkStatus.Completed => "bg-success",
+        _ => "bg-light text-dark"
+    };
+}
